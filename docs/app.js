@@ -248,8 +248,9 @@
 
   function computeRadius(item, count) {
     const cfg = MARKET_CFG[state.market];
-    const baseMin = count > 24 ? 20 : 28;
-    const baseMax = count > 24 ? 44 : 64;
+    const isNarrow = window.innerWidth < 520;
+    const baseMin = isNarrow ? (count > 24 ? 15 : 21) : (count > 24 ? 20 : 28);
+    const baseMax = isNarrow ? (count > 24 ? 30 : 42) : (count > 24 ? 44 : 64);
 
     let ratio = 0.5;
     if (state.sizeMetric === "weight") {
@@ -287,7 +288,10 @@
   }
 
   function buildScatterLayout(items, w, h) {
-    const pad = { left: 66, right: 36, top: 36, bottom: 52 };
+    const isNarrow = w < 500;
+    const pad = isNarrow
+      ? { left: 48, right: 16, top: 28, bottom: 44 }
+      : { left: 66, right: 36, top: 36, bottom: 52 };
     const plotW = w - pad.left - pad.right;
     const plotH = h - pad.top - pad.bottom;
 
@@ -1704,12 +1708,12 @@
     }
   });
 
-  els.maLineCanvas.addEventListener("mousemove", (e) => {
+  function updateMaScrubFromClientX(clientX) {
     const item = state.byTicker.get(state.selectedTicker);
     const hist = getChartHistory(item);
     if (!item || !hist || hist.length < 2) return;
     const rect = els.maLineCanvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
+    const mx = clientX - rect.left;
     const padLeft = 58;
     const padRight = 16;
     const ratio = clamp((mx - padLeft) / (rect.width - padLeft - padRight), 0, 1);
@@ -1717,6 +1721,39 @@
     if (idx !== state.maHoverIndex) {
       state.maHoverIndex = idx;
       renderMaLineChart(item);
+    }
+  }
+
+  els.maLineCanvas.addEventListener("mousemove", (e) => {
+    updateMaScrubFromClientX(e.clientX);
+  });
+
+  els.maLineCanvas.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches && e.touches[0]) {
+        updateMaScrubFromClientX(e.touches[0].clientX);
+      }
+    },
+    { passive: true }
+  );
+
+  els.maLineCanvas.addEventListener(
+    "touchmove",
+    (e) => {
+      if (e.touches && e.touches[0]) {
+        e.preventDefault();
+        updateMaScrubFromClientX(e.touches[0].clientX);
+      }
+    },
+    { passive: false }
+  );
+
+  els.maLineCanvas.addEventListener("touchend", () => {
+    if (state.maHoverIndex !== null) {
+      state.maHoverIndex = null;
+      const item = state.byTicker.get(state.selectedTicker);
+      if (item) renderMaLineChart(item);
     }
   });
 
@@ -1733,6 +1770,12 @@
     const item = state.byTicker.get(state.selectedTicker);
     if (item) renderMaLineChart(item);
   });
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
 
   loadMarket(state.market, false);
 })();
