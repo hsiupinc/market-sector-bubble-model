@@ -1,0 +1,60 @@
+name: Update US & Taiwan Daily Market Data
+
+on:
+  schedule:
+    # 14:25 Taipei time (06:25 UTC) Mon-Fri — right after Taiwan TWSE close
+    - cron: "25 6 * * 1-5"
+    # 17:00 EST / 18:00 EDT (22:00 UTC) Mon-Fri — right after US market close
+    - cron: "0 22 * * 1-5"
+  # Lets you trigger an instant update from GitHub web or mobile app anytime
+  workflow_dispatch:
+    inputs:
+      market:
+        description: "Which market to refresh"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - us
+          - tw
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-data-update
+  cancel-in-progress: false
+
+jobs:
+  refresh-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Fetch latest US & Taiwan market data (2Y OHLCV + MA5/MA10/MA200)
+        run: |
+          MARKET="${{ github.event.inputs.market || 'all' }}"
+          python scripts/update_all.py --market "$MARKET"
+
+      - name: Commit updated JSON data to publish via GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/us.json docs/data/tw.json
+          if git diff --staged --quiet; then
+            echo "No market data changes to commit."
+          else
+            git commit -m "chore(data): update daily US & TW market data ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+            git push
+          fi

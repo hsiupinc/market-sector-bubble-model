@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>US &amp; Taiwan Market Sector Bubble Model — MA5 / MA10 / MA200</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header with Market Switcher -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" id="brandDot"></div>
+        <div>
+          <h1 id="appTitle">US Market Sector &amp; Subsector Bubble Model</h1>
+          <p class="subtitle" id="appSubtitle">
+            GICS Hierarchy: <strong>11 Sectors</strong> &middot; 25 Industry Groups &middot; 74 Industries &middot; 163 Sub-Industries
+            <span class="sep">|</span>
+            Tracking <strong>11 Sector ETFs</strong>, <strong>38 Subsector ETFs</strong> &amp; <strong>SPY / QQQ</strong> with <strong>MA5 / MA10 / MA200</strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="segmented market-switcher" id="marketSwitchGroup" aria-label="Switch market">
+          <button class="seg-btn active" data-market="us">US Market (SPY/QQQ)</button>
+          <button class="seg-btn" data-market="tw">Taiwan TWSE (TAIEX/0050)</button>
+        </div>
+        <div class="meta-badge" id="marketDateBadge">Market Date: —</div>
+        <div class="meta-badge muted" id="updatedAtBadge">Updated: —</div>
+        <button id="refreshBtn" class="btn primary" title="Reload latest published market data">
+          <span class="spin-icon" id="refreshIcon">&#x21bb;</span>
+          <span>Reload Latest</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="kpi-strip" id="kpiStrip">
+      <div class="kpi-card">
+        <div class="kpi-label" id="kpiBenchLabel">S&amp;P 500 (SPY)</div>
+        <div class="kpi-value" id="kpiBenchVal">—</div>
+        <div class="kpi-sub" id="kpiBenchMa">MA5 / MA10 / MA200</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sectors Above MA5</div>
+        <div class="kpi-value" id="kpiAboveMa5">—</div>
+        <div class="kpi-sub">Short-term momentum</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sectors Above MA10</div>
+        <div class="kpi-value" id="kpiAboveMa10">—</div>
+        <div class="kpi-sub">2-week trend breadth</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Sectors Above MA200</div>
+        <div class="kpi-value" id="kpiAboveMa200">—</div>
+        <div class="kpi-sub">Long-term bull/bear line</div>
+      </div>
+      <div class="kpi-card alert-card">
+        <div class="kpi-label">Biggest Drop (1D)</div>
+        <div class="kpi-value neg" id="kpiWorst1d">—</div>
+        <div class="kpi-sub" id="kpiWorst1dSub">—</div>
+      </div>
+      <div class="kpi-card alert-card">
+        <div class="kpi-label">Deepest 52W Drawdown</div>
+        <div class="kpi-value neg" id="kpiWorstDd">—</div>
+        <div class="kpi-sub" id="kpiWorstDdSub">—</div>
+      </div>
+    </section>
+
+    <!-- Controls Bar -->
+    <section class="controls-bar">
+      <div class="control-group">
+        <label>View Mode</label>
+        <div class="segmented" id="viewModeGroup">
+          <button class="seg-btn active" data-mode="scatter">MA Quadrant Bubbles</button>
+          <button class="seg-btn" data-mode="packed">Packed Bubble Map</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Universe</label>
+        <div class="segmented" id="scopeGroup">
+          <button class="seg-btn active" data-scope="sector" id="scopeSecBtn">11 Sectors</button>
+          <button class="seg-btn" data-scope="subsector" id="scopeSubBtn">38 Subsectors</button>
+          <button class="seg-btn" data-scope="all" id="scopeAllBtn">All (51)</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Benchmarks</label>
+        <label class="checkbox-pill gold-pill">
+          <input type="checkbox" id="showBenchmarksToggle" checked />
+          <span id="benchToggleLabel">Include SPY &amp; QQQ</span>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <label for="sectorFilter">Filter Sector</label>
+        <select id="sectorFilter">
+          <option value="ALL">All Sectors</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Quick Timeframe</label>
+        <div class="segmented" id="timeframeGroup">
+          <button class="seg-btn active" data-tf="chg_1d">1D</button>
+          <button class="seg-btn" data-tf="chg_5d">5D</button>
+          <button class="seg-btn" data-tf="chg_1m">1M</button>
+          <button class="seg-btn" data-tf="chg_ytd">YTD</button>
+          <button class="seg-btn" data-tf="drawdown_52w">52W Drop</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="colorMetric">Color &amp; Drop Metric</label>
+        <select id="colorMetric">
+          <option value="chg_1d" selected>1-Day % Change (Daily Drop)</option>
+          <option value="chg_ytd">Year-to-Date (YTD) %</option>
+          <option value="drawdown_52w">52-Week High Drawdown %</option>
+          <option value="chg_5d">5-Day % Change</option>
+          <option value="chg_1m">1-Month % Change</option>
+          <option value="dist_ma5">% vs MA5</option>
+          <option value="dist_ma10">% vs MA10</option>
+          <option value="dist_ma200">% vs MA200</option>
+        </select>
+      </div>
+
+      <div class="control-group scatter-only">
+        <label for="xMetric">X-Axis</label>
+        <select id="xMetric">
+          <option value="dist_ma200" selected>% vs MA200 (Long Trend)</option>
+          <option value="chg_ytd">Year-to-Date (YTD) %</option>
+          <option value="dist_ma10">% vs MA10</option>
+          <option value="dist_ma5">% vs MA5</option>
+          <option value="drawdown_52w">52W Drawdown %</option>
+          <option value="chg_1m">1-Month % Change</option>
+        </select>
+      </div>
+
+      <div class="control-group scatter-only">
+        <label for="yMetric">Y-Axis</label>
+        <select id="yMetric">
+          <option value="chg_1d" selected>1-Day % Change</option>
+          <option value="chg_ytd">Year-to-Date (YTD) %</option>
+          <option value="drawdown_52w">52W Drawdown %</option>
+          <option value="chg_5d">5-Day % Change</option>
+          <option value="chg_1m">1-Month % Change</option>
+          <option value="dist_ma5">% vs MA5</option>
+          <option value="dist_ma10">% vs MA10</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="sizeMetric">Bubble Size</label>
+        <select id="sizeMetric">
+          <option value="weight" selected>Market Weight</option>
+          <option value="abs_drop">|Drop / Move %|</option>
+          <option value="drawdown_mag">52W Drawdown Depth</option>
+          <option value="rel_vol">Relative Volume</option>
+          <option value="equal">Equal Size</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>&nbsp;</label>
+        <label class="checkbox-pill">
+          <input type="checkbox" id="dropsOnlyToggle" />
+          <span>Spotlight Drops (&lt; 0%)</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Bubble Graph + Inspector Panel -->
+    <main class="workspace">
+      <div class="panel chart-panel">
+        <div class="panel-header">
+          <div>
+            <h2 id="chartTitle">Sector Bubble Graph — 1-Day % Change vs % vs MA200</h2>
+            <p class="panel-hint">
+              Tap/click any bubble to inspect its <strong>Price + MA5 / MA10 / MA200</strong> daily chart.
+              Each bubble shows 3 MA pills: <span class="ma-pill up">5</span> <span class="ma-pill up">10</span> <span class="ma-pill up">200</span> (green = above MA, red = below MA).
+            </p>
+          </div>
+          <div class="color-legend">
+            <span class="legend-min" id="legendMin">-3.0%</span>
+            <div class="legend-bar"></div>
+            <span class="legend-max" id="legendMax">+3.0%</span>
+          </div>
+        </div>
+
+        <div class="bubble-stage" id="bubbleStage">
+          <canvas id="bubbleCanvas"></canvas>
+          <div id="bubbleTooltip" class="tooltip hidden"></div>
+        </div>
+      </div>
+
+      <!-- Right Inspector Panel -->
+      <aside class="panel detail-panel" id="detailPanel">
+        <div class="detail-head">
+          <div>
+            <div class="detail-badges">
+              <span class="badge ticker-badge" id="detailTicker">XLK</span>
+              <span class="badge level-badge" id="detailLevel">SECTOR</span>
+              <span class="badge regime-badge" id="detailRegime">—</span>
+            </div>
+            <h2 id="detailName">Select a Sector or Subsector</h2>
+            <p class="detail-desc" id="detailDesc">Click any bubble on the graph to view its MA5, MA10, and MA200 trend chart.</p>
+          </div>
+          <div class="detail-price-box">
+            <div class="detail-price" id="detailPrice">—</div>
+            <div class="detail-chg" id="detailChg1d">—</div>
+          </div>
+        </div>
+
+        <!-- Price + MA5 / MA10 / MA200 Chart -->
+        <div class="ma-chart-card">
+          <div class="ma-chart-header">
+            <span class="ma-chart-title">Daily Price &amp; Moving Averages</span>
+            <div class="mini-range-group" id="chartRangeGroup">
+              <button class="mini-btn" data-range="6m">6M</button>
+              <button class="mini-btn active" data-range="ytd">YTD</button>
+              <button class="mini-btn" data-range="1y">1Y</button>
+              <button class="mini-btn" data-range="2y">2Y</button>
+            </div>
+            <div class="ma-toggles">
+              <label class="ma-toggle"><input type="checkbox" id="toggleMa5" checked /><span class="swatch ma5"></span>MA5</label>
+              <label class="ma-toggle"><input type="checkbox" id="toggleMa10" checked /><span class="swatch ma10"></span>MA10</label>
+              <label class="ma-toggle"><input type="checkbox" id="toggleMa200" checked /><span class="swatch ma200"></span>MA200</label>
+            </div>
+          </div>
+          <div class="ma-canvas-wrap">
+            <canvas id="maLineCanvas"></canvas>
+          </div>
+          <div class="ma-hover-readout" id="maHoverReadout">Hover or drag on the chart to inspect exact Price, MA5, MA10 &amp; MA200.</div>
+        </div>
+
+        <!-- MA5 / MA10 / MA200 Cards -->
+        <div class="ma-grid">
+          <div class="metric-box" id="boxMa5">
+            <div class="m-label"><span class="swatch ma5"></span>MA5</div>
+            <div class="m-val" id="valMa5">—</div>
+            <div class="m-dist" id="distMa5">—</div>
+          </div>
+          <div class="metric-box" id="boxMa10">
+            <div class="m-label"><span class="swatch ma10"></span>MA10</div>
+            <div class="m-val" id="valMa10">—</div>
+            <div class="m-dist" id="distMa10">—</div>
+          </div>
+          <div class="metric-box" id="boxMa200">
+            <div class="m-label"><span class="swatch ma200"></span>MA200</div>
+            <div class="m-val" id="valMa200">—</div>
+            <div class="m-dist" id="distMa200">—</div>
+          </div>
+        </div>
+
+        <!-- Performance / Drop Cards -->
+        <div class="perf-grid">
+          <div class="perf-item"><span>1-Day</span><strong id="perf1d">—</strong></div>
+          <div class="perf-item"><span>5-Day</span><strong id="perf5d">—</strong></div>
+          <div class="perf-item"><span>1-Month</span><strong id="perf1m">—</strong></div>
+          <div class="perf-item"><span>YTD</span><strong id="perfYtd">—</strong></div>
+          <div class="perf-item"><span>52W Drawdown</span><strong id="perfDd">—</strong></div>
+          <div class="perf-item"><span>Rel. Vol</span><strong id="perfVol">—</strong></div>
+        </div>
+
+        <!-- Related Subsectors or Parent Sector -->
+        <div class="related-section" id="relatedSection">
+          <div class="related-title" id="relatedTitle">Subsectors in this Sector</div>
+          <div class="related-list" id="relatedList"></div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Correlation Matrix Section -->
+    <section class="panel corr-panel" id="corrPanel">
+      <div class="panel-header">
+        <div>
+          <h2 id="corrTitle">Daily Return Correlation Matrix (YTD)</h2>
+          <p class="panel-hint">
+            Pairwise Pearson correlation of daily returns. Switch between 2W, 1M, 3M, 6M, YTD, 1Y, 2Y, or any Custom date range.
+          </p>
+        </div>
+
+        <div class="corr-controls">
+          <div class="segmented" id="corrScopeGroup">
+            <button class="seg-btn active" data-cscope="sectors" id="corrScopeSecBtn">Sectors + Benchmarks</button>
+            <button class="seg-btn" data-cscope="filtered">Match Bubble Map</button>
+          </div>
+          <div class="segmented" id="corrWindowGroup">
+            <button class="seg-btn" data-cwin="10">2W</button>
+            <button class="seg-btn" data-cwin="21">1M</button>
+            <button class="seg-btn" data-cwin="63">3M</button>
+            <button class="seg-btn" data-cwin="126">6M</button>
+            <button class="seg-btn active" data-cwin="ytd">YTD</button>
+            <button class="seg-btn" data-cwin="252">1Y</button>
+            <button class="seg-btn" data-cwin="520">2Y</button>
+            <button class="seg-btn" data-cwin="custom">Custom</button>
+          </div>
+          <div class="corr-custom-dates hidden" id="corrCustomDates">
+            <input type="date" id="corrStartDate" title="Correlation start date" />
+            <span class="date-arrow">&rarr;</span>
+            <input type="date" id="corrEndDate" title="Correlation end date" />
+          </div>
+          <div class="color-legend">
+            <span>-1.0</span>
+            <div class="corr-legend-bar"></div>
+            <span>+1.0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="corr-insights" id="corrInsights"></div>
+
+      <div class="corr-wrap" id="corrWrap">
+        <table class="corr-table" id="corrTable"></table>
+        <div id="corrTooltip" class="tooltip hidden"></div>
+      </div>
+    </section>
+
+    <!-- Full Matrix Table -->
+    <section class="panel table-panel">
+      <div class="panel-header">
+        <div>
+          <h2 id="tableTitle">Sector &amp; Subsector Daily Drop &amp; Moving Average Matrix</h2>
+          <p class="panel-hint">Click any column header to sort (e.g., sort by 1D %, YTD %, or 52W Drop).</p>
+        </div>
+        <div class="table-controls">
+          <input type="search" id="tableSearch" placeholder="Search ticker, name, or sector..." />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="dataTable">
+          <thead>
+            <tr>
+              <th data-sort="display_ticker">Code</th>
+              <th data-sort="name">Sector / Subsector</th>
+              <th data-sort="sector">Parent Sector</th>
+              <th data-sort="price" class="num">Price / Idx</th>
+              <th data-sort="chg_1d" class="num">1D %</th>
+              <th data-sort="chg_5d" class="num">5D %</th>
+              <th data-sort="chg_1m" class="num">1M %</th>
+              <th data-sort="chg_ytd" class="num">YTD %</th>
+              <th data-sort="drawdown_52w" class="num">52W Drop</th>
+              <th data-sort="dist_ma5" class="num">vs MA5</th>
+              <th data-sort="dist_ma10" class="num">vs MA10</th>
+              <th data-sort="dist_ma200" class="num">vs MA200</th>
+              <th data-sort="ma_regime">MA5 / MA10 / MA200 Status</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div>Auto-updated weekdays via GitHub Actions (after Taiwan TWSE &amp; US market close) &middot; Hosted on GitHub Pages.</div>
+      <div id="errorNotice" class="error-notice"></div>
+    </footer>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
